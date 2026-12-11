@@ -117,7 +117,7 @@ export default function App() {
     if (!uploadFile) { setNotice("Pehle video file select karo."); return; }
     if (!uploadFile.type.startsWith("video/")) { setNotice("Sirf video file upload karo."); return; }
     if (uploadFile.size > 100 * 1024 * 1024) { setNotice("Preview upload limit 100 MB hai."); return; }
-    const localVideo = { id: `local-${Date.now()}`, title: uploadTitle.trim() || uploadFile.name.replace(/\\.[^.]+$/, ""), creator: "You", source: "Your device · Preview", category: uploadCategory, url: URL.createObjectURL(uploadFile), poster: "", credit: "#", local: true };
+    const localVideo = { id: `local-${Date.now()}`, title: uploadTitle.trim() || (uploadFile.name.includes(".") ? uploadFile.name.split(".").slice(0, -1).join(".") : uploadFile.name), creator: "You", source: "Your device · Preview", category: uploadCategory, url: URL.createObjectURL(uploadFile), poster: "", credit: "#", local: true };
     setVideos(current => [localVideo, ...current]);
     setSavedOnly(false); setCategory("For You"); setQuery(""); setActive(0);
     setUploadFile(null); setUploadTitle(""); setUploadOpen(false);
