@@ -133,7 +133,38 @@ export default function App() {
     if (feedRef.current) feedRef.current.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  async function submitAuth(event) {\n    event.preventDefault();\n    setAuthBusy(true);\n    try {\n      const response = await fetch(`/api/auth/${authMode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(authMode === "signup" ? { username: authUsername, email: authEmail, password: authPassword } : { email: authEmail, password: authPassword }) });\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.error || "Account request failed.");\n      setAccount(data.user); setAuthOpen(false); setProfileOpen(true); setAuthPassword("");\n      setNotice(authMode === "signup" ? "ZUNIK account create ho gaya!" : "Welcome back to ZUNIK!");\n    } catch (error) { setNotice(error.message || "Account request failed."); }\n    finally { setAuthBusy(false); }\n  }\n\n  async function signOut() {\n    try { await fetch("/api/auth/logout", { method: "POST" }); } catch {}\n    setAccount(null); setNotice("You are signed out.");\n  }\n\n  function addComment() {
+  async function submitAuth(event) {
+    event.preventDefault();
+    setAuthBusy(true);
+    try {
+      const response = await fetch(`/api/auth/${authMode}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(authMode === "signup"
+          ? { username: authUsername, email: authEmail, password: authPassword }
+          : { email: authEmail, password: authPassword })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Account request failed.");
+      setAccount(data.user);
+      setAuthOpen(false);
+      setProfileOpen(true);
+      setAuthPassword("");
+      setNotice(authMode === "signup" ? "ZUNIK account create ho gaya!" : "Welcome back to ZUNIK!");
+    } catch (error) {
+      setNotice(error.message || "Account request failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function signOut() {
+    try { await fetch("/api/auth/logout", { method: "POST" }); } catch {}
+    setAccount(null);
+    setNotice("You are signed out.");
+  }
+
+  function addComment() {
     const message = commentDraft.trim();
     if (!message || !commentsFor) return;
     setComments(current => ({ ...current, [commentsFor.id]: [...(current[commentsFor.id] || []), { id: `${Date.now()}`, text: message, author: "Guest" }] }));
@@ -246,7 +277,8 @@ export default function App() {
       <div className="history-heading"><strong>Following</strong></div><div className="following-list">{Object.keys(followedCreators).filter(name => followedCreators[name]).map(name => <button key={name} onClick={() => { setProfileOpen(false); setCreatorOpen(name); }}>@{name}</button>)}{!Object.values(followedCreators).some(Boolean) && <p className="history-empty">Follow creators to see them here.</p>}</div>
       <div className="history-heading"><strong>Recently watched</strong><button onClick={() => setWatchHistory({})} disabled={!Object.keys(watchHistory).length}>Clear</button></div>
       <div className="history-list">{videos.filter(video => watchHistory[video.id]).sort((a,b) => watchHistory[b.id]-watchHistory[a.id]).slice(0,5).map(video => <div className="history-item" key={video.id}><img src={video.poster} alt="" /><div><strong>{video.title}</strong><span>@{video.creator}</span></div></div>)}{!Object.keys(watchHistory).length && <p className="history-empty">Videos you watch will appear here.</p>}</div>
-      {account ? <button className="profile-done" onClick={signOut}>Sign out</button> : <button className="profile-done" onClick={() => { setProfileOpen(false); setAuthOpen(true); setAuthMode("signup"); }}>Create account / Sign in</button>}\n      <p className="profile-note">{account ? "Your account is connected. Likes and uploads will be connected to your account in upcoming releases." : "Guest activity stays in this browser. Create an account to start your ZUNIK creator profile."}</p>
+      {account ? <button className="profile-done" onClick={signOut}>Sign out</button> : <button className="profile-done" onClick={() => { setProfileOpen(false); setAuthOpen(true); setAuthMode("signup"); }}>Create account / Sign in</button>}
+      <p className="profile-note">{account ? "Your account is connected. Likes and uploads will be connected to your account in upcoming releases." : "Guest activity stays in this browser. Create an account to start your ZUNIK creator profile."}</p>
       <button className="profile-done" onClick={() => { setProfileOpen(false); setSavedOnly(true); }}>View saved videos</button>
     </div></div>}
     {authOpen && <div className="modal-backdrop" onClick={() => setAuthOpen(false)}><form className="upload-modal" onSubmit={submitAuth} onClick={event => event.stopPropagation()}><button type="button" className="modal-close" onClick={() => setAuthOpen(false)} aria-label="Close"><X/></button><h2>{authMode === "signup" ? "Join ZUNIK" : "Welcome back"}</h2><p className="profile-subtitle">{authMode === "signup" ? "Create your creator account." : "Sign in to your ZUNIK account."}</p>{authMode === "signup" && <label className="upload-field">Username<input value={authUsername} onChange={event => setAuthUsername(event.target.value)} minLength={3} maxLength={20} pattern="[A-Za-z0-9_]+" autoComplete="username" required placeholder="your_username"/></label>}<label className="upload-field">Email<input type="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} autoComplete="email" required placeholder="you@example.com"/></label><label className="upload-field">Password<input type="password" value={authPassword} onChange={event => setAuthPassword(event.target.value)} minLength={10} maxLength={128} autoComplete={authMode === "signup" ? "new-password" : "current-password"} required placeholder="At least 10 characters"/></label><button className="profile-done" type="submit" disabled={authBusy}>{authBusy ? "Please wait..." : authMode === "signup" ? "Create account" : "Sign in"}</button><button type="button" className="auth-switch" onClick={() => setAuthMode(authMode === "signup" ? "login" : "signup")}>{authMode === "signup" ? "Already have an account? Sign in" : "New to ZUNIK? Create account"}</button><p className="local-comments-note">Accounts need the Cloudflare D1 database to be connected first.</p></form></div>}
