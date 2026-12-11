@@ -25,6 +25,8 @@ export default function App() {
   const [commentDraft, setCommentDraft] = useState("");
   const [comments, setComments] = useState(() => readSaved("zunik-comments"));
   const [watchHistory, setWatchHistory] = useState(() => readSaved("zunik-history"));
+  const [followedCreators, setFollowedCreators] = useState(() => readSaved("zunik-following"));
+  const [creatorOpen, setCreatorOpen] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const [notice, setNotice] = useState("");
@@ -64,6 +66,7 @@ export default function App() {
   useEffect(() => { localStorage.setItem("zunik-saved", JSON.stringify(saved)); }, [saved]);
   useEffect(() => { localStorage.setItem("zunik-comments", JSON.stringify(comments)); }, [comments]);
   useEffect(() => { localStorage.setItem("zunik-history", JSON.stringify(watchHistory)); }, [watchHistory]);
+  useEffect(() => { localStorage.setItem("zunik-following", JSON.stringify(followedCreators)); }, [followedCreators]);
 
   useEffect(() => {
     const root = feedRef.current;
@@ -92,6 +95,8 @@ export default function App() {
 
   const toggleLike = id => setLiked(current => ({ ...current, [id]: !current[id] }));
   const toggleSave = id => setSaved(current => ({ ...current, [id]: !current[id] }));
+  const toggleFollow = creator => setFollowedCreators(current => ({ ...current, [creator]: !current[creator] }));
+  const creatorVideos = creatorOpen ? videos.filter(video => video.creator === creatorOpen) : [];
 
   async function share(video) {
     const shareData = { title: "ZUNIK", text: video.title, url: video.credit };
@@ -183,7 +188,7 @@ export default function App() {
           />
           <div className="video-gradient"/>
           <div className="video-copy">
-            <div className="creator-line"><span className="creator-avatar">{(video.creator || "Z").slice(0,1).toUpperCase()}</span><strong>@{video.creator}</strong><span className="source-pill">{video.source}</span></div>
+            <button className="creator-line creator-open" onClick={() => setCreatorOpen(video.creator)}><span className="creator-avatar">{(video.creator || "Z").slice(0,1).toUpperCase()}</span><strong>@{video.creator}</strong><span className="source-pill">{video.source}</span></button>
             <p>{video.title}</p>
             <a href={video.credit} target="_blank" rel="noreferrer">Original creator / source ↗</a>
           </div>
@@ -213,12 +218,14 @@ export default function App() {
     {profileOpen && <div className="modal-backdrop" onClick={() => setProfileOpen(false)}><div className="profile-modal" onClick={event => event.stopPropagation()}>
       <button className="modal-close" onClick={() => setProfileOpen(false)} aria-label="Close"><X/></button>
       <div className="profile-avatar">Z</div><h2>Your ZUNIK space</h2><p className="profile-subtitle">Guest profile · This device</p>
-      <div className="profile-stats"><div><strong>{Object.values(liked).filter(Boolean).length}</strong><span>Liked</span></div><div><strong>{Object.values(saved).filter(Boolean).length}</strong><span>Saved</span></div><div><strong>{Object.keys(watchHistory).length}</strong><span>Watched</span></div></div>
+      <div className="profile-stats"><div><strong>{Object.values(liked).filter(Boolean).length}</strong><span>Liked</span></div><div><strong>{Object.values(saved).filter(Boolean).length}</strong><span>Saved</span></div><div><strong>{Object.keys(watchHistory).length}</strong><span>Watched</span></div><div><strong>{Object.values(followedCreators).filter(Boolean).length}</strong><span>Following</span></div></div>
+      <div className="history-heading"><strong>Following</strong></div><div className="following-list">{Object.keys(followedCreators).filter(name => followedCreators[name]).map(name => <button key={name} onClick={() => { setProfileOpen(false); setCreatorOpen(name); }}>@{name}</button>)}{!Object.values(followedCreators).some(Boolean) && <p className="history-empty">Follow creators to see them here.</p>}</div>
       <div className="history-heading"><strong>Recently watched</strong><button onClick={() => setWatchHistory({})} disabled={!Object.keys(watchHistory).length}>Clear</button></div>
       <div className="history-list">{videos.filter(video => watchHistory[video.id]).sort((a,b) => watchHistory[b.id]-watchHistory[a.id]).slice(0,5).map(video => <div className="history-item" key={video.id}><img src={video.poster} alt="" /><div><strong>{video.title}</strong><span>@{video.creator}</span></div></div>)}{!Object.keys(watchHistory).length && <p className="history-empty">Videos you watch will appear here.</p>}</div>
       <p className="profile-note">Your likes and saved videos are stored only in this browser. Create an account feature will be added in a later release.</p>
       <button className="profile-done" onClick={() => { setProfileOpen(false); setSavedOnly(true); }}>View saved videos</button>
     </div></div>}
+    {creatorOpen && <div className="modal-backdrop" onClick={() => setCreatorOpen(null)}><div className="creator-modal" onClick={event => event.stopPropagation()}><button className="modal-close" onClick={() => setCreatorOpen(null)} aria-label="Close"><X/></button><div className="creator-avatar creator-avatar-large">{creatorOpen.slice(0,1).toUpperCase()}</div><h2>@{creatorOpen}</h2><p className="profile-subtitle">ZUNIK creator · Discovery feed</p><div className="profile-stats"><div><strong>{creatorVideos.length}</strong><span>Videos in feed</span></div><div><strong>{creatorVideos.filter(video => liked[video.id]).length}</strong><span>Liked by you</span></div></div><button className="profile-done" onClick={() => toggleFollow(creatorOpen)}>{followedCreators[creatorOpen] ? "Following · Unfollow" : "Follow creator"}</button><div className="creator-video-list">{creatorVideos.map(video => <div key={video.id}><img src={video.poster} alt=""/><span>{video.title}</span></div>)}</div><p className="local-comments-note">Following is saved on this device in this preview.</p></div></div>}
     {commentsFor && <div className="modal-backdrop" onClick={() => setCommentsFor(null)}><div className="comments-modal" onClick={event => event.stopPropagation()}>
       <button className="modal-close" onClick={() => setCommentsFor(null)} aria-label="Close"><X/></button>
       <h2>Comments</h2><p className="comments-video-title">{commentsFor.title}</p>
