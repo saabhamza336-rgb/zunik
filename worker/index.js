@@ -62,10 +62,26 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/api/health") {
       let database = false;
+      let schemaReady = false;
       if (env.DB) {
-        try { await env.DB.prepare("SELECT 1 AS ok").first(); database = true; } catch {}
+        try {
+          await env.DB.prepare("SELECT 1 AS ok").first();
+          database = true;
+          await env.DB.prepare("SELECT id FROM sessions LIMIT 1").first();
+          await env.DB.prepare("SELECT id FROM users LIMIT 1").first();
+          await env.DB.prepare("SELECT id FROM videos LIMIT 1").first();
+          schemaReady = true;
+        } catch {}
       }
-      return json({ ok: true, app: "ZUNIK", version: "0.3.0", platform: "Cloudflare Workers", database, authentication: database });
+      return json({
+        ok: true,
+        app: "ZUNIK",
+        version: "0.4.0",
+        platform: "Cloudflare Workers",
+        database,
+        schemaReady,
+        authentication: schemaReady
+      });
     }
 
     if (url.pathname === "/api/auth/signup" && request.method === "POST") {
