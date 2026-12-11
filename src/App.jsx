@@ -37,7 +37,18 @@ export default function App() {
       setActive(0);
       if (feedRef.current) feedRef.current.scrollTo({ top: 0, behavior: "instant" });
     } catch {
-      setNotice("Feed se connection nahi ho saka. Dobara try karo.");
+      const fallback = [
+        { id:"demo-1", title:"Golden hour in the mountains", creator:"Nature Frames", source:"Pexels demo", category:"Nature", url:"https://videos.pexels.com/video-files/3129671/3129671-hd_1080_1920_25fps.mp4", poster:"https://images.pexels.com/photos/1761279/pexels-photo-1761279.jpeg?auto=compress&cs=tinysrgb&w=800", credit:"https://www.pexels.com/" },
+        { id:"demo-2", title:"A quiet city moment", creator:"Street Stories", source:"Pexels demo", category:"Travel", url:"https://videos.pexels.com/video-files/854443/854443-hd_1080_1920_25fps.mp4", poster:"https://images.pexels.com/photos/466685/pexels-photo-466685.jpeg?auto=compress&cs=tinysrgb&w=800", credit:"https://www.pexels.com/" },
+        { id:"demo-3", title:"Ocean waves", creator:"Blue Planet", source:"Pexels demo", category:"Nature", url:"https://videos.pexels.com/video-files/856857/856857-hd_1080_1920_25fps.mp4", poster:"https://images.pexels.com/photos/457882/pexels-photo-457882.jpeg?auto=compress&cs=tinysrgb&w=800", credit:"https://www.pexels.com/" }
+      ];
+      const q = query.trim().toLowerCase();
+      setVideos(fallback.filter(video =>
+        (category === "For You" || video.category === category) &&
+        (!q || (video.title + " " + video.creator + " " + video.category).toLowerCase().includes(q))
+      ));
+      setActive(0);
+      setNotice("Showing sample videos while the feed service reconnects.");
     } finally { setLoading(false); }
   }, [category, query]);
 
