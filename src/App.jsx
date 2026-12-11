@@ -24,6 +24,7 @@ export default function App() {
   const [commentsFor, setCommentsFor] = useState(null);
   const [commentDraft, setCommentDraft] = useState("");
   const [comments, setComments] = useState(() => readSaved("zunik-comments"));
+  const [watchHistory, setWatchHistory] = useState(() => readSaved("zunik-history"));
   const [profileOpen, setProfileOpen] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const [notice, setNotice] = useState("");
@@ -62,6 +63,7 @@ export default function App() {
   useEffect(() => { localStorage.setItem("zunik-liked", JSON.stringify(liked)); }, [liked]);
   useEffect(() => { localStorage.setItem("zunik-saved", JSON.stringify(saved)); }, [saved]);
   useEffect(() => { localStorage.setItem("zunik-comments", JSON.stringify(comments)); }, [comments]);
+  useEffect(() => { localStorage.setItem("zunik-history", JSON.stringify(watchHistory)); }, [watchHistory]);
 
   useEffect(() => {
     const root = feedRef.current;
@@ -176,7 +178,7 @@ export default function App() {
             playsInline
             preload={index < 2 ? "metadata" : "none"}
             onClick={() => togglePlayback(videoRefs.current[index], index)}
-            onPlay={() => setPaused(current => ({ ...current, [video.id]: false }))}
+            onPlay={() => { setPaused(current => ({ ...current, [video.id]: false })); setWatchHistory(current => ({ ...current, [video.id]: Date.now() })); }}
             onPause={() => setPaused(current => ({ ...current, [video.id]: true }))}
           />
           <div className="video-gradient"/>
@@ -211,7 +213,9 @@ export default function App() {
     {profileOpen && <div className="modal-backdrop" onClick={() => setProfileOpen(false)}><div className="profile-modal" onClick={event => event.stopPropagation()}>
       <button className="modal-close" onClick={() => setProfileOpen(false)} aria-label="Close"><X/></button>
       <div className="profile-avatar">Z</div><h2>Your ZUNIK space</h2><p className="profile-subtitle">Guest profile · This device</p>
-      <div className="profile-stats"><div><strong>{Object.values(liked).filter(Boolean).length}</strong><span>Liked</span></div><div><strong>{Object.values(saved).filter(Boolean).length}</strong><span>Saved</span></div></div>
+      <div className="profile-stats"><div><strong>{Object.values(liked).filter(Boolean).length}</strong><span>Liked</span></div><div><strong>{Object.values(saved).filter(Boolean).length}</strong><span>Saved</span></div><div><strong>{Object.keys(watchHistory).length}</strong><span>Watched</span></div></div>
+      <div className="history-heading"><strong>Recently watched</strong><button onClick={() => setWatchHistory({})} disabled={!Object.keys(watchHistory).length}>Clear</button></div>
+      <div className="history-list">{videos.filter(video => watchHistory[video.id]).sort((a,b) => watchHistory[b.id]-watchHistory[a.id]).slice(0,5).map(video => <div className="history-item" key={video.id}><img src={video.poster} alt="" /><div><strong>{video.title}</strong><span>@{video.creator}</span></div></div>)}{!Object.keys(watchHistory).length && <p className="history-empty">Videos you watch will appear here.</p>}</div>
       <p className="profile-note">Your likes and saved videos are stored only in this browser. Create an account feature will be added in a later release.</p>
       <button className="profile-done" onClick={() => { setProfileOpen(false); setSavedOnly(true); }}>View saved videos</button>
     </div></div>}
