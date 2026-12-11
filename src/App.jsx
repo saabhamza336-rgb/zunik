@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Heart, Share2, Volume2, VolumeX, Search, Plus, Home, Compass,
-  UserRound, Flag, Play, Pause, X, Bookmark, Clapperboard
+  UserRound, Flag, Play, Pause, X, Bookmark, MessageCircle
 } from "lucide-react";
 
 const categories = ["For You", "Nature", "Travel", "Food", "Sports", "Comedy", "Music"];
@@ -21,6 +21,9 @@ export default function App() {
   const [saved, setSaved] = useState(() => readSaved("zunik-saved"));
   const [paused, setPaused] = useState({});
   const [report, setReport] = useState(null);
+  const [commentsFor, setCommentsFor] = useState(null);
+  const [commentDraft, setCommentDraft] = useState("");
+  const [comments, setComments] = useState(() => readSaved("zunik-comments"));
   const [profileOpen, setProfileOpen] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const [notice, setNotice] = useState("");
@@ -58,6 +61,7 @@ export default function App() {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { localStorage.setItem("zunik-liked", JSON.stringify(liked)); }, [liked]);
   useEffect(() => { localStorage.setItem("zunik-saved", JSON.stringify(saved)); }, [saved]);
+  useEffect(() => { localStorage.setItem("zunik-comments", JSON.stringify(comments)); }, [comments]);
 
   useEffect(() => {
     const root = feedRef.current;
@@ -98,6 +102,13 @@ export default function App() {
     } catch { /* User cancelled the native share sheet. */ }
   }
 
+  function addComment() {
+    const message = commentDraft.trim();
+    if (!message || !commentsFor) return;
+    setComments(current => ({ ...current, [commentsFor.id]: [...(current[commentsFor.id] || []), { id: `${Date.now()}`, text: message, author: "Guest" }] }));
+    setCommentDraft("");
+  }
+
   async function sendReport(reason) {
     try {
       const response = await fetch("/api/report", {
@@ -115,10 +126,10 @@ export default function App() {
     if (!video) return;
     if (video.paused) {
       video.play().catch(() => {});
-      setPaused(current => ({ ...current, [videos[index].id]: false }));
+      setPaused(current => ({ ...current, [visibleVideos[index].id]: false }));
     } else {
       video.pause();
-      setPaused(current => ({ ...current, [videos[index].id]: true }));
+      setPaused(current => ({ ...current, [visibleVideos[index].id]: true }));
     }
   }
 
@@ -177,6 +188,7 @@ export default function App() {
           <div className="video-actions">
             <button className={liked[video.id] ? "liked" : ""} onClick={() => toggleLike(video.id)} aria-label="Like video"><Heart fill={liked[video.id] ? "currentColor" : "none"}/><small>{liked[video.id] ? "Liked" : "Like"}</small></button>
             <button className={saved[video.id] ? "saved" : ""} onClick={() => toggleSave(video.id)} aria-label="Save video"><Bookmark fill={saved[video.id] ? "currentColor" : "none"}/><small>{saved[video.id] ? "Saved" : "Save"}</small></button>
+            <button onClick={() => setCommentsFor(video)} aria-label="Comments"><MessageCircle/><small>{(comments[video.id] || []).length} comments</small></button>
             <button onClick={() => share(video)} aria-label="Share video"><Share2/><small>Share</small></button>
             <button onClick={() => setMuted(value => !value)} aria-label="Toggle sound">{muted ? <VolumeX/> : <Volume2/>}<small>{muted ? "Sound off" : "Sound on"}</small></button>
             <button onClick={() => setReport(video)} aria-label="Report video"><Flag/><small>Report</small></button>
@@ -202,6 +214,13 @@ export default function App() {
       <div className="profile-stats"><div><strong>{Object.values(liked).filter(Boolean).length}</strong><span>Liked</span></div><div><strong>{Object.values(saved).filter(Boolean).length}</strong><span>Saved</span></div></div>
       <p className="profile-note">Your likes and saved videos are stored only in this browser. Create an account feature will be added in a later release.</p>
       <button className="profile-done" onClick={() => { setProfileOpen(false); setSavedOnly(true); }}>View saved videos</button>
+    </div></div>}
+    {commentsFor && <div className="modal-backdrop" onClick={() => setCommentsFor(null)}><div className="comments-modal" onClick={event => event.stopPropagation()}>
+      <button className="modal-close" onClick={() => setCommentsFor(null)} aria-label="Close"><X/></button>
+      <h2>Comments</h2><p className="comments-video-title">{commentsFor.title}</p>
+      <div className="comments-list">{(comments[commentsFor.id] || []).length === 0 ? <p className="empty-comments">No comments yet. Be the first to comment.</p> : (comments[commentsFor.id] || []).map(comment => <div className="comment-item" key={comment.id}><span className="comment-avatar">G</span><div><strong>{comment.author}</strong><p>{comment.text}</p></div></div>)}</div>
+      <form className="comment-form" onSubmit={event => { event.preventDefault(); addComment(); }}><input value={commentDraft} onChange={event => setCommentDraft(event.target.value)} maxLength={300} placeholder="Write a comment..." /><button type="submit" disabled={!commentDraft.trim()}>Post</button></form>
+      <p className="local-comments-note">Comments are saved on this device only in this preview.</p>
     </div></div>}
     {notice && <button className="toast" onClick={() => setNotice("")}>{notice}<X size={15}/></button>}
     {report && <div className="modal-backdrop" onClick={() => setReport(null)}><div className="report-modal" onClick={event => event.stopPropagation()}>
