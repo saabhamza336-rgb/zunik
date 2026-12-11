@@ -79,9 +79,18 @@ begin
     requested_username := 'user_' || left(replace(new.id::text, '-', ''), 8);
   end if;
 
-  insert into public.profiles (id, username, display_name)
-  values (new.id, requested_username, coalesce(new.raw_user_meta_data ->> 'display_name', ''))
-  on conflict (id) do nothing;
+  begin
+    insert into public.profiles (id, username, display_name)
+    values (new.id, requested_username, coalesce(new.raw_user_meta_data ->> 'display_name', ''));
+  exception when unique_violation then
+    -- If the requested username is already taken, keep signup working with a unique fallback.
+    insert into public.profiles (id, username, display_name)
+    values (
+      new.id,
+      'user_' || left(replace(new.id::text, '-', ''), 12),
+      coalesce(new.raw_user_meta_data ->> 'display_name', '')
+    );
+  end;
   return new;
 end;
 $$;
