@@ -1,6 +1,10 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import fastifyStatic from "@fastify/static";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = Fastify({ logger: true });
 await app.register(cors, { origin: true });
 
@@ -35,7 +39,14 @@ app.post("/api/report", async (request, reply) => {
   const { videoId, reason } = request.body || {};
   if (!videoId || !reason) return reply.code(400).send({ error:"videoId and reason are required" });
   request.log.warn({ videoId, reason }, "Report received (temporary log only; persistent moderation is not configured)");
-  return { received:true, note:"This starter logs reports only. Persistent moderation storage must be added before public launch." };
+  return { received:true, note:"This starter logs reports only. Persistent moderation storage is not configured." };
+});
+
+const distPath = path.resolve(__dirname, "../dist");
+await app.register(fastifyStatic, { root: distPath, prefix: "/" });
+app.setNotFoundHandler((request, reply) => {
+  if (request.raw.url?.startsWith("/api/")) return reply.code(404).send({ error:"API route not found" });
+  return reply.sendFile("index.html");
 });
 const port = Number(process.env.PORT || 3001);
 await app.listen({ port, host:"0.0.0.0" });
