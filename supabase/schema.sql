@@ -146,3 +146,68 @@ create policy "Users manage own follows" on public.follows for all to authentica
 -- A signed-in user can submit a report; reports are not publicly readable.
 drop policy if exists "Signed-in users submit reports" on public.reports;
 create policy "Signed-in users submit reports" on public.reports for insert to authenticated with check (auth.uid() = reporter_id);
+
+
+-- Private video bucket. Public feed access is granted only to files referenced by
+-- published/public video rows; clients should request short-lived signed URLs.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'videos',
+  'videos',
+  false,
+  104857600,
+  array['video/mp4','video/webm','video/quicktime']
+)
+on conflict (id) do update set
+  public = false,
+  file_size_limit = 104857600,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Owners upload videos to own folder" on storage.objects;
+create policy "Owners upload videos to own folder"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'videos'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+drop policy if exists "Owners update videos in own folder" on storage.objects;
+create policy "Owners update videos in own folder"
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'videos'
+  and (storage.foldername(name))[1] = auth.uid()::text
+)
+with check (
+  bucket_id = 'videos'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+drop policy if exists "Owners delete videos in own folder" on storage.objects;
+create policy "Owners delete videos in own folder"
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'videos'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+drop policy if exists "Read published public video files" on storage.objects;
+create policy "Read published public video files"
+on storage.objects for select
+using (
+  bucket_id = 'videos'
+  and exists (
+    select 1 from public.videos v
+    where v.storage_path = name
+      and v.status = 'published'
+      and v.visibility = 'public'
+  )
+);
+
+drop policy if exists "Owners read their own video files" on storage.objects;
+create policy "Owners read their own video files"
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'videos'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
