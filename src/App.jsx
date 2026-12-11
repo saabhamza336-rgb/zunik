@@ -1,57 +1,192 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Heart, Share2, Volume2, VolumeX, Search, Plus, Home, Compass, UserRound, Flag, Play, X } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Heart, Share2, Volume2, VolumeX, Search, Plus, Home, Compass,
+  UserRound, Flag, Play, Pause, X, Bookmark, Clapperboard
+} from "lucide-react";
 
-const categories = ["For You","Nature","Travel","Food","Sports","Comedy","Music"];
+const categories = ["For You", "Nature", "Travel", "Food", "Sports", "Comedy", "Music"];
+
+function readSaved(key) {
+  try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch { return {}; }
+}
+
 export default function App() {
-  const [videos,setVideos] = useState([]);
-  const [active,setActive] = useState(0);
-  const [category,setCategory] = useState("For You");
-  const [query,setQuery] = useState("");
-  const [muted,setMuted] = useState(true);
-  const [liked,setLiked] = useState({});
-  const [report,setReport] = useState(null);
-  const [notice,setNotice] = useState("");
-  const refs = useRef([]);
-  async function load() {
+  const [videos, setVideos] = useState([]);
+  const [active, setActive] = useState(0);
+  const [category, setCategory] = useState("For You");
+  const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [liked, setLiked] = useState(() => readSaved("zunik-liked"));
+  const [saved, setSaved] = useState(() => readSaved("zunik-saved"));
+  const [paused, setPaused] = useState({});
+  const [report, setReport] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(true);
+  const videoRefs = useRef([]);
+  const feedRef = useRef(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
     try {
-      const p = new URLSearchParams({category,q:query});
-      const r = await fetch(`/api/feed?${p}`);
-      const data = await r.json();
-      setVideos(data.items || []); setActive(0);
-    } catch { setNotice("Could not connect to the feed API."); }
+      const params = new URLSearchParams({ category, q: query });
+      const response = await fetch(`/api/feed?${params}`);
+      if (!response.ok) throw new Error("Feed request failed");
+      const data = await response.json();
+      setVideos(data.items || []);
+      setActive(0);
+      if (feedRef.current) feedRef.current.scrollTo({ top: 0, behavior: "instant" });
+    } catch {
+      setNotice("Feed se connection nahi ho saka. Dobara try karo.");
+    } finally { setLoading(false); }
+  }, [category, query]);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { localStorage.setItem("zunik-liked", JSON.stringify(liked)); }, [liked]);
+  useEffect(() => { localStorage.setItem("zunik-saved", JSON.stringify(saved)); }, [saved]);
+
+  useEffect(() => {
+    const root = feedRef.current;
+    if (!root) return;
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.7) {
+          setActive(Number(entry.target.dataset.index));
+        }
+      });
+    }, { root, threshold: [0.7] });
+    root.querySelectorAll(".video-card").forEach(el => observer.observe(el));
+    return () => observer.disconnect();
+  }, [videos]);
+
+  useEffect(() => {
+    videoRefs.current.forEach((video, index) => {
+      if (!video) return;
+      if (index === active && !paused[videos[index]?.id]) {
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    });
+  }, [active, videos, paused]);
+
+  const toggleLike = id => setLiked(current => ({ ...current, [id]: !current[id] }));
+  const toggleSave = id => setSaved(current => ({ ...current, [id]: !current[id] }));
+
+  async function share(video) {
+    const shareData = { title: "ZUNIK", text: video.title, url: video.credit };
+    try {
+      if (navigator.share) await navigator.share(shareData);
+      else {
+        await navigator.clipboard.writeText(video.credit);
+        setNotice("Creator/source link copied.");
+      }
+    } catch { /* User cancelled the native share sheet. */ }
   }
-  useEffect(()=>{ load(); },[category]);
-  useEffect(()=>{ const t=setTimeout(load,250); return ()=>clearTimeout(t); },[query]);
-  useEffect(()=>{
-    const observer = new IntersectionObserver(entries=>{
-      entries.forEach(e=>{ if(e.isIntersecting && e.intersectionRatio>.65){ const i=Number(e.target.dataset.index); setActive(i); }});
-    },{threshold:[.65]});
-    refs.current.forEach(el=>el && observer.observe(el));
-    return ()=>observer.disconnect();
-  },[videos]);
-  useEffect(()=>{ refs.current.forEach((v,i)=>{ if(!v)return; if(i===active) v.play().catch(()=>{}); else v.pause(); }); },[active,videos]);
-  function toggleLike(id){setLiked(s=>({...s,[id]:!s[id]}));}
-  async function share(v){try{await navigator.share({title:"ZUNIK",text:v.title,url:v.credit});}catch{try{await navigator.clipboard.writeText(v.credit);setNotice("Creator/source link copied.");}catch{setNotice("Share is not available in this browser.");}}}
-  async function sendReport(reason){
-    try{await fetch("/api/report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({videoId:report.id,reason})});setNotice("Report received.");}
-    catch{setNotice("Could not send report.");}
+
+  async function sendReport(reason) {
+    try {
+      const response = await fetch("/api/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ videoId: report.id, reason })
+      });
+      if (!response.ok) throw new Error("Report failed");
+      setNotice("Report receive ho gayi. Shukriya.");
+    } catch { setNotice("Report send nahi ho saki."); }
     setReport(null);
   }
-  return <div className="shell">
-    <aside className="rail"><div className="brand"><span>Z</span>UNIK</div><button className="nav active"><Home/> <b>Home</b></button><button className="nav"><Compass/> <b>Explore</b></button><button className="nav"><UserRound/> <b>Profile</b></button><div className="rail-foot">Made for discovery</div></aside>
-    <main className="main">
-      <header><div className="mobile-brand">ZUNIK</div><div className="search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search videos and creators"/></div><button className="upload" onClick={()=>setNotice("Video upload is coming in a later phase.")}><Plus size={17}/> Create</button></header>
-      <div className="category-row">{categories.map(c=><button key={c} className={category===c?"chosen":""} onClick={()=>setCategory(c)}>{c}</button>)}</div>
-      <section className="feed">
-        {videos.length ? videos.map((v,i)=><article className="video-card" key={v.id} data-index={i} ref={el=>refs.current[i]=el}>
-          <video src={v.url} poster={v.poster} muted={muted} loop playsInline preload={i<2?"metadata":"none"} onClick={e=>e.currentTarget.paused?e.currentTarget.play():e.currentTarget.pause()}/>
-          <div className="shade"></div><div className="video-info"><div className="creator">@{v.creator}</div><div>{v.title}</div><a href={v.credit} target="_blank" rel="noreferrer">Source: {v.source} · Creator credit ↗</a></div>
-          <div className="actions"><button onClick={()=>toggleLike(v.id)} className={liked[v.id]?"liked":""}><Heart fill={liked[v.id]?"currentColor":"none"}/><small>{liked[v.id]?"Liked":"Like"}</small></button><button onClick={()=>share(v)}><Share2/><small>Share</small></button><button onClick={()=>setMuted(m=>!m)}>{muted?<VolumeX/>:<Volume2/>}<small>{muted?"Muted":"Sound"}</small></button><button onClick={()=>setReport(v)}><Flag/><small>Report</small></button></div>
-          <button className="play-hint" onClick={e=>{const el=refs.current[i]; if(el?.paused)el.play();else el?.pause();}}><Play size={18}/></button>
-        </article>) : <div className="empty">No videos found. Try another category or search.</div>}
+
+  function togglePlayback(video, index) {
+    if (!video) return;
+    if (video.paused) {
+      video.play().catch(() => {});
+      setPaused(current => ({ ...current, [videos[index].id]: false }));
+    } else {
+      video.pause();
+      setPaused(current => ({ ...current, [videos[index].id]: true }));
+    }
+  }
+
+  return <div className="app-shell">
+    <aside className="desktop-rail">
+      <a className="brand" href="#" aria-label="ZUNIK home"><span>Z</span>UNIK</a>
+      <button className="rail-link selected"><Home/><b>Home</b></button>
+      <button className="rail-link" onClick={() => setSearchOpen(true)}><Compass/><b>Explore</b></button>
+      <button className="rail-link" onClick={() => setNotice("Profiles are coming in a later release.")}><UserRound/><b>Profile</b></button>
+      <div className="rail-caption">Discover. Watch. Repeat.</div>
+    </aside>
+
+    <main className="main-area">
+      <header className="topbar">
+        <a className="mobile-logo" href="#">ZUNIK</a>
+        <button className="search-trigger" onClick={() => setSearchOpen(value => !value)}>
+          <Search size={18}/><span>{query || "Search videos and creators"}</span>
+        </button>
+        <button className="create-button" onClick={() => setNotice("Video upload is coming soon. For now, enjoy the discovery feed.")}>
+          <Plus size={18}/><span>Create</span>
+        </button>
+      </header>
+
+      {searchOpen && <div className="search-panel">
+        <Search size={18}/>
+        <input autoFocus value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => event.key === "Enter" && setSearchOpen(false)} placeholder="Search videos, topics, creators..."/>
+        <button onClick={() => { setQuery(""); setSearchOpen(false); }} aria-label="Clear search"><X size={18}/></button>
+      </div>}
+
+      <nav className="category-strip" aria-label="Video categories">
+        {categories.map(item => <button key={item} className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item}</button>)}
+      </nav>
+
+      <section className="feed-scroller" ref={feedRef} aria-label="Short video feed">
+        {loading && <div className="feed-message">Loading ZUNIK feed...</div>}
+        {!loading && videos.length === 0 && <div className="feed-message">No videos found. Try another category or search.</div>}
+        {videos.map((video, index) => <article className="video-card" key={video.id} data-index={index}>
+          <video
+            ref={element => videoRefs.current[index] = element}
+            src={video.url}
+            poster={video.poster}
+            muted={muted}
+            loop
+            playsInline
+            preload={index < 2 ? "metadata" : "none"}
+            onClick={() => togglePlayback(videoRefs.current[index], index)}
+            onPlay={() => setPaused(current => ({ ...current, [video.id]: false }))}
+            onPause={() => setPaused(current => ({ ...current, [video.id]: true }))}
+          />
+          <div className="video-gradient"/>
+          <div className="video-copy">
+            <div className="creator-line"><span className="creator-avatar">{(video.creator || "Z").slice(0,1).toUpperCase()}</span><strong>@{video.creator}</strong><span className="source-pill">{video.source}</span></div>
+            <p>{video.title}</p>
+            <a href={video.credit} target="_blank" rel="noreferrer">Original creator / source ↗</a>
+          </div>
+          <div className="video-actions">
+            <button className={liked[video.id] ? "liked" : ""} onClick={() => toggleLike(video.id)} aria-label="Like video"><Heart fill={liked[video.id] ? "currentColor" : "none"}/><small>{liked[video.id] ? "Liked" : "Like"}</small></button>
+            <button className={saved[video.id] ? "saved" : ""} onClick={() => toggleSave(video.id)} aria-label="Save video"><Bookmark fill={saved[video.id] ? "currentColor" : "none"}/><small>{saved[video.id] ? "Saved" : "Save"}</small></button>
+            <button onClick={() => share(video)} aria-label="Share video"><Share2/><small>Share</small></button>
+            <button onClick={() => setMuted(value => !value)} aria-label="Toggle sound">{muted ? <VolumeX/> : <Volume2/>}<small>{muted ? "Sound off" : "Sound on"}</small></button>
+            <button onClick={() => setReport(video)} aria-label="Report video"><Flag/><small>Report</small></button>
+          </div>
+          <button className="play-toggle" onClick={() => togglePlayback(videoRefs.current[index], index)} aria-label={paused[video.id] ? "Play video" : "Pause video"}>
+            {paused[video.id] ? <Play size={20}/> : <Pause size={20}/>}
+          </button>
+        </article>)}
       </section>
     </main>
-    {notice && <div className="toast" onClick={()=>setNotice("")}>{notice} <X size={14}/></div>}
-    {report && <div className="modal-backdrop"><div className="modal"><button className="close" onClick={()=>setReport(null)}><X/></button><h2>Report video</h2><p>Tell us why this video should be reviewed.</p>{["Inappropriate content","Spam or misleading","Copyright concern","Other"].map(r=><button className="reason" key={r} onClick={()=>sendReport(r)}>{r}</button>)}</div></div>}
+
+    <nav className="mobile-nav">
+      <button className="active"><Home/><span>Home</span></button>
+      <button onClick={() => setSearchOpen(true)}><Compass/><span>Explore</span></button>
+      <button onClick={() => setNotice("Video upload is coming soon.")}><Plus/><span>Create</span></button>
+      <button onClick={() => setNotice("Your saved videos stay on this device for now.")}><Bookmark/><span>Saved</span></button>
+      <button onClick={() => setNotice("Profiles are coming in a later release.")}><UserRound/><span>Profile</span></button>
+    </nav>
+
+    {notice && <button className="toast" onClick={() => setNotice("")}>{notice}<X size={15}/></button>}
+    {report && <div className="modal-backdrop" onClick={() => setReport(null)}><div className="report-modal" onClick={event => event.stopPropagation()}>
+      <button className="modal-close" onClick={() => setReport(null)} aria-label="Close"><X/></button>
+      <h2>Report video</h2><p>Why should this video be reviewed?</p>
+      {["Inappropriate content", "Spam or misleading", "Copyright concern", "Other"].map(reason => <button className="report-reason" key={reason} onClick={() => sendReport(reason)}>{reason}</button>)}
+    </div></div>}
   </div>;
 }
