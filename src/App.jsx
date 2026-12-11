@@ -70,18 +70,18 @@ export default function App() {
     }, { root, threshold: [0.7] });
     root.querySelectorAll(".video-card").forEach(el => observer.observe(el));
     return () => observer.disconnect();
-  }, [videos]);
+  }, [visibleVideos]);
 
   useEffect(() => {
     videoRefs.current.forEach((video, index) => {
       if (!video) return;
-      if (index === active && !paused[videos[index]?.id]) {
+      if (index === active && !paused[visibleVideos[index]?.id]) {
         video.play().catch(() => {});
       } else {
         video.pause();
       }
     });
-  }, [active, videos, paused]);
+  }, [active, visibleVideos, paused]);
 
   const visibleVideos = savedOnly ? videos.filter(video => saved[video.id]) : videos;
   const toggleLike = id => setLiked(current => ({ ...current, [id]: !current[id] }));
