@@ -21,6 +21,8 @@ export default function App() {
   const [saved, setSaved] = useState(() => readSaved("zunik-saved"));
   const [paused, setPaused] = useState({});
   const [report, setReport] = useState(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(false);
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const videoRefs = useRef([]);
@@ -81,6 +83,7 @@ export default function App() {
     });
   }, [active, videos, paused]);
 
+  const visibleVideos = savedOnly ? videos.filter(video => saved[video.id]) : videos;
   const toggleLike = id => setLiked(current => ({ ...current, [id]: !current[id] }));
   const toggleSave = id => setSaved(current => ({ ...current, [id]: !current[id] }));
 
@@ -123,8 +126,8 @@ export default function App() {
     <aside className="desktop-rail">
       <a className="brand" href="#" aria-label="ZUNIK home"><span>Z</span>UNIK</a>
       <button className="rail-link selected"><Home/><b>Home</b></button>
-      <button className="rail-link" onClick={() => setSearchOpen(true)}><Compass/><b>Explore</b></button>
-      <button className="rail-link" onClick={() => setNotice("Profiles are coming in a later release.")}><UserRound/><b>Profile</b></button>
+      <button className="rail-link" onClick={() => { setSavedOnly(false); setSearchOpen(true); }}><Compass/><b>Explore</b></button>
+      <button className="rail-link" onClick={() => setProfileOpen(true)}><UserRound/><b>Profile</b></button>
       <div className="rail-caption">Discover. Watch. Repeat.</div>
     </aside>
 
@@ -151,8 +154,8 @@ export default function App() {
 
       <section className="feed-scroller" ref={feedRef} aria-label="Short video feed">
         {loading && <div className="feed-message">Loading ZUNIK feed...</div>}
-        {!loading && videos.length === 0 && <div className="feed-message">No videos found. Try another category or search.</div>}
-        {videos.map((video, index) => <article className="video-card" key={video.id} data-index={index}>
+        {!loading && visibleVideos.length === 0 && <div className="feed-message">{savedOnly ? "No saved videos yet. Tap Save on a video to keep it here." : "No videos found. Try another category or search."}</div>}
+        {visibleVideos.map((video, index) => <article className="video-card" key={video.id} data-index={index}>
           <video
             ref={element => videoRefs.current[index] = element}
             src={video.url}
@@ -187,12 +190,19 @@ export default function App() {
 
     <nav className="mobile-nav">
       <button className="active"><Home/><span>Home</span></button>
-      <button onClick={() => setSearchOpen(true)}><Compass/><span>Explore</span></button>
+      <button onClick={() => { setSavedOnly(false); setSearchOpen(true); }}><Compass/><span>Explore</span></button>
       <button onClick={() => setNotice("Video upload is coming soon.")}><Plus/><span>Create</span></button>
-      <button onClick={() => setNotice("Your saved videos stay on this device for now.")}><Bookmark/><span>Saved</span></button>
-      <button onClick={() => setNotice("Profiles are coming in a later release.")}><UserRound/><span>Profile</span></button>
+      <button onClick={() => setSavedOnly(true)}><Bookmark/><span>Saved</span></button>
+      <button onClick={() => setProfileOpen(true)}><UserRound/><span>Profile</span></button>
     </nav>
 
+    {profileOpen && <div className="modal-backdrop" onClick={() => setProfileOpen(false)}><div className="profile-modal" onClick={event => event.stopPropagation()}>
+      <button className="modal-close" onClick={() => setProfileOpen(false)} aria-label="Close"><X/></button>
+      <div className="profile-avatar">Z</div><h2>Your ZUNIK space</h2><p className="profile-subtitle">Guest profile · This device</p>
+      <div className="profile-stats"><div><strong>{Object.values(liked).filter(Boolean).length}</strong><span>Liked</span></div><div><strong>{Object.values(saved).filter(Boolean).length}</strong><span>Saved</span></div></div>
+      <p className="profile-note">Your likes and saved videos are stored only in this browser. Create an account feature will be added in a later release.</p>
+      <button className="profile-done" onClick={() => { setProfileOpen(false); setSavedOnly(true); }}>View saved videos</button>
+    </div></div>}
     {notice && <button className="toast" onClick={() => setNotice("")}>{notice}<X size={15}/></button>}
     {report && <div className="modal-backdrop" onClick={() => setReport(null)}><div className="report-modal" onClick={event => event.stopPropagation()}>
       <button className="modal-close" onClick={() => setReport(null)} aria-label="Close"><X/></button>
