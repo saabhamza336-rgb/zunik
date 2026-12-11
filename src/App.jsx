@@ -27,6 +27,10 @@ export default function App() {
   const [watchHistory, setWatchHistory] = useState(() => readSaved("zunik-history"));
   const [followedCreators, setFollowedCreators] = useState(() => readSaved("zunik-following"));
   const [creatorOpen, setCreatorOpen] = useState(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadFile, setUploadFile] = useState(null);
+  const [uploadTitle, setUploadTitle] = useState("");
+  const [uploadCategory, setUploadCategory] = useState("Comedy");
   const [profileOpen, setProfileOpen] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const [notice, setNotice] = useState("");
@@ -109,6 +113,18 @@ export default function App() {
     } catch { /* User cancelled the native share sheet. */ }
   }
 
+  function publishLocalVideo() {
+    if (!uploadFile) { setNotice("Pehle video file select karo."); return; }
+    if (!uploadFile.type.startsWith("video/")) { setNotice("Sirf video file upload karo."); return; }
+    if (uploadFile.size > 100 * 1024 * 1024) { setNotice("Preview upload limit 100 MB hai."); return; }
+    const localVideo = { id: `local-${Date.now()}`, title: uploadTitle.trim() || uploadFile.name.replace(/\\.[^.]+$/, ""), creator: "You", source: "Your device · Preview", category: uploadCategory, url: URL.createObjectURL(uploadFile), poster: "", credit: "#", local: true };
+    setVideos(current => [localVideo, ...current]);
+    setSavedOnly(false); setCategory("For You"); setQuery(""); setActive(0);
+    setUploadFile(null); setUploadTitle(""); setUploadOpen(false);
+    setNotice("Video feed mein add ho gayi. Ye sirf is device ke preview mein hai.");
+    if (feedRef.current) feedRef.current.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   function addComment() {
     const message = commentDraft.trim();
     if (!message || !commentsFor) return;
@@ -155,7 +171,7 @@ export default function App() {
         <button className="search-trigger" onClick={() => setSearchOpen(value => !value)}>
           <Search size={18}/><span>{query || "Search videos and creators"}</span>
         </button>
-        <button className="create-button" onClick={() => setNotice("Video upload is coming soon. For now, enjoy the discovery feed.")}>
+        <button className="create-button" onClick={() => setUploadOpen(true)}>
           <Plus size={18}/><span>Create</span>
         </button>
       </header>
@@ -210,7 +226,7 @@ export default function App() {
     <nav className="mobile-nav">
       <button className="active"><Home/><span>Home</span></button>
       <button onClick={() => { setSavedOnly(false); setSearchOpen(true); }}><Compass/><span>Explore</span></button>
-      <button onClick={() => setNotice("Video upload is coming soon.")}><Plus/><span>Create</span></button>
+      <button onClick={() => setUploadOpen(true)}><Plus/><span>Create</span></button>
       <button onClick={() => setSavedOnly(true)}><Bookmark/><span>Saved</span></button>
       <button onClick={() => setProfileOpen(true)}><UserRound/><span>Profile</span></button>
     </nav>
@@ -225,6 +241,7 @@ export default function App() {
       <p className="profile-note">Your likes and saved videos are stored only in this browser. Create an account feature will be added in a later release.</p>
       <button className="profile-done" onClick={() => { setProfileOpen(false); setSavedOnly(true); }}>View saved videos</button>
     </div></div>}
+    {uploadOpen && <div className="modal-backdrop" onClick={() => setUploadOpen(false)}><div className="upload-modal" onClick={event => event.stopPropagation()}><button className="modal-close" onClick={() => setUploadOpen(false)} aria-label="Close"><X/></button><h2>Create a video</h2><p className="profile-subtitle">Choose a video from your device to preview it in your ZUNIK feed.</p><label className="upload-drop"><Plus size={25}/><strong>{uploadFile ? uploadFile.name : "Choose video file"}</strong><span>MP4, WebM or other browser-supported video · Max 100 MB</span><input type="file" accept="video/*" onChange={event => setUploadFile(event.target.files?.[0] || null)}/></label><label className="upload-field">Caption<input value={uploadTitle} onChange={event => setUploadTitle(event.target.value)} maxLength={90} placeholder="Write a short caption..."/></label><label className="upload-field">Category<select value={uploadCategory} onChange={event => setUploadCategory(event.target.value)}>{categories.filter(item => item !== "For You").map(item => <option key={item}>{item}</option>)}</select></label><button className="profile-done" onClick={publishLocalVideo} disabled={!uploadFile}>Add to preview feed</button><p className="local-comments-note">Preview only: video is not uploaded to a server and disappears when this page reloads.</p></div></div>}
     {creatorOpen && <div className="modal-backdrop" onClick={() => setCreatorOpen(null)}><div className="creator-modal" onClick={event => event.stopPropagation()}><button className="modal-close" onClick={() => setCreatorOpen(null)} aria-label="Close"><X/></button><div className="creator-avatar creator-avatar-large">{creatorOpen.slice(0,1).toUpperCase()}</div><h2>@{creatorOpen}</h2><p className="profile-subtitle">ZUNIK creator · Discovery feed</p><div className="profile-stats"><div><strong>{creatorVideos.length}</strong><span>Videos in feed</span></div><div><strong>{creatorVideos.filter(video => liked[video.id]).length}</strong><span>Liked by you</span></div></div><button className="profile-done" onClick={() => toggleFollow(creatorOpen)}>{followedCreators[creatorOpen] ? "Following · Unfollow" : "Follow creator"}</button><div className="creator-video-list">{creatorVideos.map(video => <div key={video.id}><img src={video.poster} alt=""/><span>{video.title}</span></div>)}</div><p className="local-comments-note">Following is saved on this device in this preview.</p></div></div>}
     {commentsFor && <div className="modal-backdrop" onClick={() => setCommentsFor(null)}><div className="comments-modal" onClick={event => event.stopPropagation()}>
       <button className="modal-close" onClick={() => setCommentsFor(null)} aria-label="Close"><X/></button>
