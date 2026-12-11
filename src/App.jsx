@@ -27,6 +27,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const videoRefs = useRef([]);
   const feedRef = useRef(null);
+  const visibleVideos = savedOnly ? videos.filter(video => saved[video.id]) : videos;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,7 +84,6 @@ export default function App() {
     });
   }, [active, visibleVideos, paused]);
 
-  const visibleVideos = savedOnly ? videos.filter(video => saved[video.id]) : videos;
   const toggleLike = id => setLiked(current => ({ ...current, [id]: !current[id] }));
   const toggleSave = id => setSaved(current => ({ ...current, [id]: !current[id] }));
 
