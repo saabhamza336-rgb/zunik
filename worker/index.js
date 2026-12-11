@@ -13,7 +13,7 @@ const bytesToBase64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)
 const base64Url = bytesToBase64;
 const randomToken = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return base64Url(bytes).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return base64Url(bytes).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 };
 const sha256 = async value => bytesToBase64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
 const passwordHash = async password => {
@@ -76,7 +76,7 @@ export default {
       const email = String(body?.email || "").trim().toLowerCase();
       const password = String(body?.password || "");
       if (!/^[a-z0-9_]{3,20}$/.test(username)) return json({ error: "Username must be 3–20 characters (letters, numbers, underscore)." }, 400);
-      if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return json({ error: "Enter a valid email address." }, 400);
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter a valid email address." }, 400);
       if (password.length < 10 || password.length > 128) return json({ error: "Password must be 10–128 characters." }, 400);
       try {
         const id = crypto.randomUUID();
